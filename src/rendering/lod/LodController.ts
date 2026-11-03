@@ -92,6 +92,9 @@ export class LodController {
     destroy(): void {
         this.destroyed = true;
         this.visit = null;
+        // Free the backing store now — in node-canvas it is native memory the
+        // GC doesn't see.
+        Konva.Util.releaseCanvas(this.canvas);
     }
 
     private colorOf = (envId: number): number => {

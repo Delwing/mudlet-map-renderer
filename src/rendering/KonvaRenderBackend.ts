@@ -17,6 +17,7 @@ import {
     type DrawEntry,
 } from "../render/RecordingLayer";
 import {onImageLoad, shapeToRecording} from "../render/shapeToRecording";
+import {ImageLease} from "../render/imageCache";
 import type {InteractiveBackend} from "./MapRenderer";
 import type {CoordFn} from "../coord/CoordFn";
 import {IDENTITY_TRANSFORM} from "../coord/CoordFn";
@@ -155,6 +156,17 @@ export class KonvaRenderBackend implements InteractiveBackend {
     private origSetSize?: (w: number, h: number) => void;
     private cameraChangeHandler?: () => void;
     private imageLoadUnsubscribe?: () => void;
+    /**
+     * Image-cache leases: keep a recorded image element drawable while a live
+     * node can still paint it, and let the cache free its bitmap afterwards.
+     * The scene lease covers the scene / grid / top-label layers and is
+     * swapped on every rebuild; each scene overlay has its own, swapped per
+     * render; everything else (markers, highlights) shares one for the
+     * backend's lifetime.
+     */
+    private sceneImageLease = new ImageLease();
+    private sceneOverlayImageLeases = new Map<string, ImageLease>();
+    private miscImageLease = new ImageLease();
     private destroyed = false;
     private _coordinateTransform: CoordFn = IDENTITY_TRANSFORM;
     private coordinateInverse: CoordFn = IDENTITY_TRANSFORM;
@@ -419,6 +431,13 @@ export class KonvaRenderBackend implements InteractiveBackend {
         }
         this.stage.destroy();
 
+        // Nothing can draw the recorded images any more — let the cache free
+        // the bitmaps of those it has already evicted.
+        this.sceneImageLease.release();
+        this.miscImageLease.release();
+        for (const lease of this.sceneOverlayImageLeases.values()) lease.release();
+        this.sceneOverlayImageLeases.clear();
+
         // Clear renderer events
         this.events.removeAllListeners();
     }
@@ -553,6 +572,7 @@ export class KonvaRenderBackend implements InteractiveBackend {
             this.lastHitShapes = [];
             this.gridGroup.destroyChildren();
             this.linkLayer.destroyChildren();
+            this.sceneImageLease.release();
             this.positionLayer.destroyChildren();
             this.positionMarker = undefined;
             this.clearOverlayShapes();
@@ -681,6 +701,7 @@ export class KonvaRenderBackend implements InteractiveBackend {
 
     /** Tear down the vector scene (raster mode replaces it entirely). */
     private clearVectorScene(): void {
+        this.sceneImageLease.release();
         this.shapeToDrawEntry = new Map();
         this.shapeToGroup.clear();
         this.sceneManager.reset();
@@ -778,22 +799,31 @@ export class KonvaRenderBackend implements InteractiveBackend {
     }
 
     private renderSceneOverlay(id: string, overlay: SceneOverlay) {
+        // Keep the previous render's images held until the new one is
+        // recorded, so an unchanged bitmap isn't freed and re-decoded.
+        const previousImages = this.sceneOverlayImageLeases.get(id);
+        this.sceneOverlayImageLeases.delete(id);
         this.clearSceneOverlayNodes(id);
+        const lease = new ImageLease();
+        this.sceneOverlayImageLeases.set(id, lease);
         const bounds = this.camera.getViewportBounds();
         const out = overlay.render(this.state, bounds);
         if (out) {
             const shapes = Array.isArray(out) ? out : [out];
             const stored: RecordingGroupNode[] = [];
             for (const shape of shapes) {
-                const node = this.addStyledShape(shape, this.overlayLayerNode, overlay.sceneSpace);
+                const node = this.addStyledShape(shape, this.overlayLayerNode, overlay.sceneSpace, lease);
                 if (node) stored.push(node);
             }
             this.sceneOverlayNodes.set(id, stored);
         }
+        previousImages?.release();
         this.overlayLayer.batchDraw();
     }
 
     private clearSceneOverlayNodes(id: string) {
+        this.sceneOverlayImageLeases.get(id)?.release();
+        this.sceneOverlayImageLeases.delete(id);
         const nodes = this.sceneOverlayNodes.get(id);
         if (!nodes) return;
         for (const node of nodes) node.destroy();
@@ -859,6 +889,10 @@ export class KonvaRenderBackend implements InteractiveBackend {
         this.gridLayerNode.destroyChildren();
         this.gridCachedBounds = null;
         this.topLabelLayerNode.destroyChildren();
+        // Re-record under a fresh lease and release the old one only after,
+        // so images shared by both scenes stay decoded across the rebuild.
+        const previousSceneImages = this.sceneImageLease;
+        this.sceneImageLease = new ImageLease();
 
         const spill = this.computeNeighborSpill(area, zIndex);
         this.spilledRoomPositions = spill ? spillPositionMap(spill) : new Map();
@@ -885,6 +919,7 @@ export class KonvaRenderBackend implements InteractiveBackend {
         for (const shape of result.sceneShapes.topLabel) {
             this.addStyledShape(shape, this.topLabelLayerNode);
         }
+        previousSceneImages.release();
     }
 
     /**
@@ -947,6 +982,7 @@ export class KonvaRenderBackend implements InteractiveBackend {
         shape: Shape,
         layerNode: {addNode(node: RecordingGroupNode): void},
         bypassStyle = false,
+        lease: ImageLease = this.leaseFor(layerNode),
     ): RecordingGroupNode | undefined {
         const styled = bypassStyle || this.currentStyle === identityStyle
             ? [shape]
@@ -965,9 +1001,17 @@ export class KonvaRenderBackend implements InteractiveBackend {
                 noScale: shape.noScale,
             };
         }
-        const node = shapeToRecording(groupShape);
+        const node = shapeToRecording(groupShape, lease);
         layerNode.addNode(node);
         return node;
+    }
+
+    private leaseFor(layerNode: unknown): ImageLease {
+        return layerNode === this.sceneNode
+            || layerNode === this.gridLayerNode
+            || layerNode === this.topLabelLayerNode
+            ? this.sceneImageLease
+            : this.miscImageLease;
     }
 
     /**

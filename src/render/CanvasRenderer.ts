@@ -36,6 +36,17 @@ const defaultImageFactory: ImageFactory = (src) => {
     return null;
 };
 
+/**
+ * An `<img>`-like element still decoding (or broken) paints nothing at best
+ * and throws `InvalidStateError` at worst — skip it. Sources without a
+ * `complete` flag (canvases, ImageBitmaps) are always ready.
+ */
+function isDrawable(image: any): boolean {
+    if (!("complete" in image)) return true;
+    if (!image.complete) return false;
+    return (image.naturalWidth ?? image.width) > 0;
+}
+
 export interface CanvasRenderOptions {
     imageFactory?: ImageFactory;
 }
@@ -241,7 +252,7 @@ function replayPrimitive(
         }
         case "image": {
             const image = imageFactory(cmd.src) as CanvasImageSource | null;
-            if (!image) break;
+            if (!image || !isDrawable(image)) break;
             if (cmd.transform) {
                 ctx.save();
                 ctx.transform(...cmd.transform);

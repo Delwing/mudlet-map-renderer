@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-11-03
+
+### Added
+
+- **Stage-free export for servers.** `SvgExporter`, `CanvasExporter` and `PngBytesExporter` now accept a `StaticExportContext` — only `state` is required (`style` defaults to no style, `sceneOverlays` to none) — so they render straight from a `MapState` without a `MapRenderer` or Konva stage: `new SvgExporter({ roomId }).render({ state })`. Output is identical to `renderer.export(...)` for the same state. The full `ExportContext` still works, so existing code is unaffected. `StaticExportContext` is exported from the main entry; see "Stage-free rendering for servers" in the README.
+- **`AsyncCanvasExporter` / `AsyncPngBytesExporter`** (and `renderAsync()` on `CanvasExporter` / `PngBytesExporter`) wait for every label image to decode before painting. Use them in browsers, where a label that hasn't been shown yet is still loading when a synchronous export runs.
+- `ImageLease` and `clearImageCache` are exported, and `shapeToRecording(group, lease?)` takes an optional lease (see Fixed).
+
+### Fixed
+
+- **Headless rendering no longer leaks native memory through label images** ([#43](https://github.com/Delwing/mudlet-map-renderer/issues/43)). The label-image cache only dropped evicted elements from its `Map`; in node-canvas a decoded `Image` keeps its bitmap in native memory the GC doesn't see, so a server cycling through more than 128 distinct labels grew without bound, even with `destroy()`. The cache (now `src/render/imageCache.ts`, LRU instead of FIFO) frees an evicted bitmap (`src = ""`) — but only once nothing can still draw it: `KonvaRenderBackend` holds the images of its scene, of each scene overlay and of its other nodes through `ImageLease`s, releasing them on rebuild / re-render / `destroy()`, so an area with more than 128 labels or a node still on screen never goes blank. On the Arkadia map (40 areas, 367 distinct labels, `drawArea` → `setPosition` → SVG export → `destroy()`), resident memory went from +267 MB per round of 40 renders to levelling off at about +160 MB total; the stage-free path stays flat.
+- **PNG/canvas exports include label images in Node.** `CanvasExporter` / `PngBytesExporter` loaded images through the global `Image`, which Node doesn't have, so every label was silently skipped. They now go through the shared image cache (node-canvas `Image`, which decodes data URLs synchronously). In browsers they draw every label already decoded.
+- `renderToCanvas` skips an image that is still loading or broken instead of drawing it — a broken `<img>` makes `drawImage` throw.
+- `LodController.destroy()` releases its offscreen canvas.
+
 ## [3.2.0] - 2026-09-24
 
 ### Added

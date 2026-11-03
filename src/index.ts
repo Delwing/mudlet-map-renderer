@@ -37,6 +37,7 @@ export {
 } from './render/RecordingLayer';
 export type { DrawEntry, RecordingDrawCommand } from './render/RecordingLayer';
 export { shapeToRecording } from './render/shapeToRecording';
+export { ImageLease, clearImageCache } from './render/imageCache';
 
 // --- SceneIR types (Shape, DrawCommand, draw helpers) ---
 export type {
@@ -70,11 +71,11 @@ export type {
 } from './style';
 
 // --- Exporters (pluggable output formats) ---
-export type { Exporter, ExportContext, ExportCanvas } from './export/Exporter';
+export type { Exporter, ExportContext, StaticExportContext, ExportCanvas } from './export/Exporter';
 export { SvgExporter } from './export/SvgExporter';
 export { PngExporter, PngBlobExporter } from './export/PngExporter';
 export type { PngExportOptions } from './export/PngExporter';
-export { CanvasExporter, PngBytesExporter } from './export/CanvasExporter';
+export { CanvasExporter, PngBytesExporter, AsyncCanvasExporter, AsyncPngBytesExporter } from './export/CanvasExporter';
 export type { CanvasExportOptions, PngBytesExportOptions } from './export/CanvasExporter';
 export { canvasToBytes } from './export/canvasToBytes';
 

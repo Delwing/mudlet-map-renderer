@@ -10,15 +10,21 @@
  * sceneFunc).
  */
 
-import Konva from "konva";
 import {RecordingGroupNode} from "./RecordingLayer";
 import {transformFill, resolveDash, type GroupShape, type Shape} from "../scene/Shape";
+import {acquireImage, onImageLoad, type ImageLease} from "./imageCache";
 
-export function shapeToRecording(group: GroupShape): RecordingGroupNode {
+/**
+ * @param lease Holds every image element the recording draws, so the shared
+ *   image cache doesn't release a bitmap this recording can still paint.
+ *   Release it once the recording is discarded. Without one, image elements
+ *   are cached but never force-released (see {@link ImageLease}).
+ */
+export function shapeToRecording(group: GroupShape, lease?: ImageLease): RecordingGroupNode {
     const node = new RecordingGroupNode(group.x, group.y);
     if (group.noScale) node.noScaling = true;
     node.layer = group.layer;
-    addChildren(node, group.children, 0, 0);
+    addChildren(node, group.children, 0, 0, lease);
     return node;
 }
 
@@ -27,9 +33,10 @@ function addChildren(
     children: Shape[],
     ox: number,
     oy: number,
+    lease: ImageLease | undefined,
 ): void {
     for (const child of children) {
-        addShape(node, child, ox, oy);
+        addShape(node, child, ox, oy, lease);
     }
 }
 
@@ -38,6 +45,7 @@ function addShape(
     shape: Shape,
     ox: number,
     oy: number,
+    lease: ImageLease | undefined,
 ): void {
     switch (shape.type) {
         case "rect":
@@ -114,7 +122,7 @@ function addShape(
             });
             return;
         case "image": {
-            const image = createImageElement(shape.src);
+            const image = acquireImage(shape.src, lease);
             node.commands.push({
                 type: "image",
                 x: shape.x + ox,
@@ -127,7 +135,7 @@ function addShape(
             return;
         }
         case "group":
-            addChildren(node, shape.children, ox + shape.x, oy + shape.y);
+            addChildren(node, shape.children, ox + shape.x, oy + shape.y, lease);
             return;
     }
 }
@@ -141,55 +149,4 @@ function translatePoints(points: number[], ox: number, oy: number): number[] {
     return out;
 }
 
-/**
- * An image element is recorded the instant its `src` is set, so the draw that
- * follows runs while the bitmap is still decoding and `drawImage` silently
- * paints nothing. Nothing schedules a repaint afterwards, so that blank frame
- * is the last word until an unrelated refresh comes along — which is why a
- * freshly generated label pixmap (a data URL the browser has never seen) can
- * stay invisible on engines that don't decode within the frame, while an
- * already-cached one draws fine.
- *
- * Two halves fix it: cache elements by src so a rebuild reuses the decoded
- * one, and let the owning backend repaint when a decode lands.
- */
-const imageCache = new Map<string, HTMLImageElement | any>();
-const MAX_CACHED_IMAGES = 128;
-
-const imageLoadListeners = new Set<() => void>();
-
-/**
- * Subscribe to "an image finished decoding" — backends repaint on it so a
- * shape recorded before the decode is not left blank. Returns an unsubscribe.
- */
-export function onImageLoad(listener: () => void): () => void {
-    imageLoadListeners.add(listener);
-    return () => {
-        imageLoadListeners.delete(listener);
-    };
-}
-
-function createImageElement(src: string): HTMLImageElement | any {
-    const cached = imageCache.get(src);
-    if (cached) return cached;
-
-    const image = typeof Konva !== "undefined"
-        ? Konva.Util.createImageElement()
-        : (typeof Image !== "undefined" ? new Image() : null);
-    if (!image) return image;
-
-    image.onload = () => {
-        for (const listener of imageLoadListeners) listener();
-    };
-    // A failed decode must not stay cached, or every later rebuild reuses the
-    // broken element instead of retrying.
-    image.onerror = () => imageCache.delete(src);
-    image.src = src;
-
-    if (imageCache.size >= MAX_CACHED_IMAGES) {
-        const oldest = imageCache.keys().next().value;
-        if (oldest !== undefined) imageCache.delete(oldest);
-    }
-    imageCache.set(src, image);
-    return image;
-}
+export {onImageLoad};

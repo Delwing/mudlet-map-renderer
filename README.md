@@ -396,6 +396,7 @@ not a new `MapRenderer` method.
 ```ts
 import {
   SvgExporter, PngExporter, PngBlobExporter, CanvasExporter,
+  PngBytesExporter, AsyncPngBytesExporter, AsyncCanvasExporter,
 } from 'mudlet-map-renderer';
 
 // SVG (string)
@@ -430,7 +431,17 @@ const canvas = renderer.export(new CanvasExporter({
   width: 1920,
   height: 1080,
 }));
+
+// In a browser: wait for label images to decode before painting
+const pngAll    = await renderer.export(new AsyncPngBytesExporter({ width: 1920, height: 1080 }));
+const canvasAll = await renderer.export(new AsyncCanvasExporter({ width: 1920, height: 1080 }));
 ```
+
+`CanvasExporter` and `PngBytesExporter` are synchronous, so they draw only
+label images that have already decoded. In Node that's every label, because
+node-canvas decodes data URLs immediately. In a browser, a label that hasn't
+been on screen yet may still be loading and is left out. The `Async*`
+variants wait for every label first.
 
 Style + export compose: the style currently applied with `setStyle` is passed
 to every exporter, so the SVG, the PNG, and the on-screen canvas stay in sync.
@@ -460,7 +471,26 @@ const svg = renderer.export(new SvgExporter({ padding: 5 }));
 const png = renderer.export(new PngBytesExporter({ width: 1920, height: 1080 }));
 ```
 
-SVG export doesn't actually hit Konva, so if you only need SVG you can skip both the `canvas` install and the `konva/canvas-backend` import. PNG / canvas exporters and anything that builds a Konva stage do require them.
+#### Stage-free rendering for servers
+
+`SvgExporter`, `CanvasExporter` and `PngBytesExporter` only need map state, not a renderer. For a server that renders one image per request, skip `MapRenderer` (and its Konva stage) entirely and render straight from a `MapState`:
+
+```ts
+import { MapState, createSettings, SvgExporter, PngBytesExporter } from "mudlet-map-renderer";
+
+const settings = createSettings();          // reuse across requests
+const state = new MapState(mapReader, settings);
+
+state.setPosition(1234);                    // switches to the room's area + level
+// or: state.setArea(42, 0);
+
+const svg = new SvgExporter({ roomId: 1234, padding: 5 }).render({ state });
+const png = new PngBytesExporter({ width: 1920, height: 1080 }).render({ state });
+```
+
+The context also takes optional `style` (defaults to no style) and `sceneOverlays`: `render({ state, style: Parchment })`. Highlights, paths and lenses set on the `MapState` are honoured just as through `renderer.export`.
+
+This path builds no Konva stage or nodes, and the SVG exporter emits label images as `<image href>` without decoding them, so it's the cheapest way to render on a server. SVG output needs neither the `canvas` package nor the `konva/canvas-backend` import. The PNG/canvas exporters still need both, for the canvas they draw into.
 
 ### Overlays
 
@@ -646,6 +676,9 @@ MudletMapReader.exportJson(map, 'map.json');
 | `PngBlobExporter({ pixelRatio? })` | `Promise<Blob>` — PNG Blob (browser only) |
 | `PngBytesExporter({ width, height, roomId?, padding?, overlays?, mimeType?, quality? })` | `Uint8Array` — headless PNG/JPEG bytes; portable (browser + Node) |
 | `CanvasExporter({ width, height, roomId?, padding?, overlays? })` | `ExportCanvas` — canvas handle; reframes to fit |
+| `AsyncPngBytesExporter(…)` / `AsyncCanvasExporter(…)` | `Promise` of the above — waits for label images to decode (use in browsers) |
+
+`SvgExporter`, `CanvasExporter` and `PngBytesExporter` can also be called directly as `exporter.render({ state, style?, sceneOverlays? })` with a bare `MapState` — see [Stage-free rendering](#stage-free-rendering-for-servers).
 
 ### Styles
 

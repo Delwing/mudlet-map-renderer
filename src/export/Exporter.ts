@@ -17,6 +17,26 @@ export interface ExportContext {
 }
 
 /**
+ * The part of {@link ExportContext} the static exporters (SVG, Canvas,
+ * PngBytes) read. They never touch a backend, so they can render straight
+ * from a {@link MapState} — no `MapRenderer`, no Konva stage:
+ *
+ * ```ts
+ * const state = new MapState(reader, createSettings());
+ * state.setPosition(roomId);                       // or state.setArea(areaId, z)
+ * const svg = new SvgExporter({ roomId }).render({ state });
+ * ```
+ *
+ * `style` defaults to {@link identityStyle}, `sceneOverlays` to none. Any
+ * {@link ExportContext} is also a valid `StaticExportContext`.
+ */
+export interface StaticExportContext {
+    readonly state: MapState;
+    readonly style?: Style;
+    readonly sceneOverlays?: Iterable<SceneOverlay>;
+}
+
+/**
  * Pluggable output format. An {@link Exporter} consumes an {@link ExportContext}
  * and returns an output of type `T` (a string, a Blob promise, a canvas, bytes…).
  *

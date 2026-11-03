@@ -7,7 +7,7 @@ import type {SvgExportOptions} from "../SvgTypes";
 import {applyStyleToShapes} from "../style/applyStyle";
 import {identityStyle} from "../style/Style";
 import type {Style} from "../style/Style";
-import type {Exporter, ExportContext} from "./Exporter";
+import type {Exporter, StaticExportContext} from "./Exporter";
 import {flushSceneShapes} from "./flushSceneShapes";
 import {clipSceneToViewport} from "./clipSceneToViewport";
 import {projectExportBoundsToScene} from "./sceneBounds";
@@ -35,7 +35,11 @@ function escapeXml(s: string): string {
 export class SvgExporter implements Exporter<string | undefined> {
     constructor(private readonly options: SvgExportOptions = {}) {}
 
-    render({state, style, sceneOverlays}: ExportContext): string | undefined {
+    /**
+     * Accepts a full {@link ExportContext} (via `renderer.export`) or just
+     * `{state}` for server-side rendering without a renderer or stage.
+     */
+    render({state, style = identityStyle, sceneOverlays = []}: StaticExportContext): string | undefined {
         const {currentArea, currentZIndex, currentAreaInstance} = state;
         if (currentArea === undefined || currentZIndex === undefined || !currentAreaInstance) return;
 
