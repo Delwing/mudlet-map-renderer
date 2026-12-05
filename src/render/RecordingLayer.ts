@@ -26,10 +26,10 @@ import {resolveFill} from "./canvasGradient";
 // here stay in group-local coordinates and are replayed under whatever
 // transform Konva has already applied to the layer.
 
-type RectCommand = { type: 'rect'; x: number; y: number; w: number; h: number; fill?: FillStyle; stroke?: string; sw: number; cr: number; dash?: number[] };
-type CircleCommand = { type: 'circle'; cx: number; cy: number; r: number; fill?: FillStyle; stroke?: string; sw: number; dash?: number[] };
+type RectCommand = { type: 'rect'; x: number; y: number; w: number; h: number; fill?: FillStyle; stroke?: string; sw: number; cr: number; dash?: number[]; alpha?: number };
+type CircleCommand = { type: 'circle'; cx: number; cy: number; r: number; fill?: FillStyle; stroke?: string; sw: number; dash?: number[]; alpha?: number };
 type LineCommand = { type: 'line'; points: number[]; stroke?: string; sw: number; dash?: number[]; lineCap?: string; lineJoin?: string; alpha?: number };
-type PolygonCommand = { type: 'polygon'; vertices: number[]; fill?: FillStyle; stroke?: string; sw: number };
+type PolygonCommand = { type: 'polygon'; vertices: number[]; fill?: FillStyle; stroke?: string; sw: number; alpha?: number };
 type TextCommand = { type: 'text'; x: number; y: number; text: string; fontSize: number; fontFamily: string; fontStyle: string; fill: string; stroke?: string; sw: number; align: string; vAlign: string; w: number; h: number; baselineRatio?: number; transform?: [number, number, number, number, number, number] };
 type ImageCommand = { type: 'image'; x: number; y: number; w: number; h: number; image: HTMLImageElement | any; transform?: [number, number, number, number, number, number] };
 
@@ -46,6 +46,8 @@ export type RecordingDrawCommand =
 function replayCommand(ctx: CanvasRenderingContext2D, cmd: RecordingDrawCommand) {
     switch (cmd.type) {
         case 'rect': {
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             if (cmd.cr > 0 && typeof ctx.roundRect === 'function') {
                 ctx.roundRect(cmd.x, cmd.y, cmd.w, cmd.h, cmd.cr);
@@ -62,9 +64,12 @@ function replayCommand(ctx: CanvasRenderingContext2D, cmd: RecordingDrawCommand)
                 if (cmd.dash) ctx.setLineDash(cmd.dash); else ctx.setLineDash([]);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case 'circle': {
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             ctx.arc(cmd.cx, cmd.cy, cmd.r, 0, Math.PI * 2);
             if (cmd.fill) {
@@ -77,6 +82,7 @@ function replayCommand(ctx: CanvasRenderingContext2D, cmd: RecordingDrawCommand)
                 if (cmd.dash) ctx.setLineDash(cmd.dash); else ctx.setLineDash([]);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case 'line': {
@@ -99,6 +105,8 @@ function replayCommand(ctx: CanvasRenderingContext2D, cmd: RecordingDrawCommand)
         }
         case 'polygon': {
             if (cmd.vertices.length < 4) break;
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             ctx.moveTo(cmd.vertices[0], cmd.vertices[1]);
             for (let i = 2; i < cmd.vertices.length; i += 2) {
@@ -115,6 +123,7 @@ function replayCommand(ctx: CanvasRenderingContext2D, cmd: RecordingDrawCommand)
                 ctx.setLineDash([]);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case 'text': {
@@ -309,11 +318,13 @@ function batchKey(entry: DrawEntry): string | null {
     if (cmd.type === "rect") {
         if (typeof cmd.fill !== "string" && cmd.fill !== undefined) return null;
         if (cmd.dash) return null;
+        if (cmd.alpha !== undefined) return null;
         return `r|${cmd.fill ?? ""}|${cmd.stroke ?? ""}|${cmd.sw}|${cmd.cr}`;
     }
     if (cmd.type === "circle") {
         if (typeof cmd.fill !== "string" && cmd.fill !== undefined) return null;
         if (cmd.dash) return null;
+        if (cmd.alpha !== undefined) return null;
         return `c|${cmd.fill ?? ""}|${cmd.stroke ?? ""}|${cmd.sw}|${cmd.r}`;
     }
     if (cmd.type === "line") {

@@ -25,6 +25,8 @@ export interface RectCommand {
     /** Corner radius in render units. */
     cr: number;
     dash?: number[];
+    /** 0..1 multiplier on fill+stroke. */
+    alpha?: number;
 }
 
 export interface CircleCommand {
@@ -36,6 +38,8 @@ export interface CircleCommand {
     stroke?: string;
     sw: number;
     dash?: number[];
+    /** 0..1 multiplier on fill+stroke. */
+    alpha?: number;
 }
 
 export interface LineCommand {
@@ -57,6 +61,8 @@ export interface PolygonCommand {
     fill?: FillStyle;
     stroke?: string;
     sw: number;
+    /** 0..1 multiplier on fill+stroke. */
+    alpha?: number;
 }
 
 export interface TextCommand {

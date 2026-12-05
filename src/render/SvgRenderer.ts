@@ -131,12 +131,12 @@ function emitPrimitive(cmd: PrimitiveDrawCommand, out: string[]): void {
         case "rect": {
             const fill = resolveSvgFill(cmd.fill, out) ?? "none";
             const corner = cmd.cr > 0 ? `${attr("rx", cmd.cr)}${attr("ry", cmd.cr)}` : "";
-            out.push(`<rect${attr("x", cmd.x)}${attr("y", cmd.y)}${attr("width", cmd.w)}${attr("height", cmd.h)}${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}${corner}${dashAttr(cmd.dash)}/>`);
+            out.push(`<rect${attr("x", cmd.x)}${attr("y", cmd.y)}${attr("width", cmd.w)}${attr("height", cmd.h)}${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}${corner}${dashAttr(cmd.dash)}${attr("opacity", cmd.alpha)}/>`);
             return;
         }
         case "circle": {
             const fill = resolveSvgFill(cmd.fill, out) ?? "none";
-            out.push(`<circle${attr("cx", cmd.cx)}${attr("cy", cmd.cy)}${attr("r", cmd.r)}${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}${dashAttr(cmd.dash)}/>`);
+            out.push(`<circle${attr("cx", cmd.cx)}${attr("cy", cmd.cy)}${attr("r", cmd.r)}${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}${dashAttr(cmd.dash)}${attr("opacity", cmd.alpha)}/>`);
             return;
         }
         case "line": {
@@ -157,7 +157,7 @@ function emitPrimitive(cmd: PrimitiveDrawCommand, out: string[]): void {
                 svgPoints.push(`${verts[i]},${verts[i + 1]}`);
             }
             const fill = resolveSvgFill(cmd.fill, out);
-            out.push(`<polygon points="${svgPoints.join(" ")}"${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}/>`);
+            out.push(`<polygon points="${svgPoints.join(" ")}"${attr("fill", fill)}${attr("stroke", cmd.stroke)}${cmd.sw ? attr("stroke-width", cmd.sw) : ""}${attr("opacity", cmd.alpha)}/>`);
             return;
         }
         case "text": {

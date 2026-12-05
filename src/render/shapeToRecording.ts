@@ -60,6 +60,7 @@ function addShape(
                 sw: shape.paint.strokeWidth ?? 0,
                 cr: shape.cornerRadius ?? 0,
                 dash: resolveDash(shape.paint.dash, shape.paint.dashEnabled),
+                alpha: shape.paint.alpha,
             });
             return;
         case "circle":
@@ -72,6 +73,7 @@ function addShape(
                 stroke: shape.paint.stroke,
                 sw: shape.paint.strokeWidth ?? 0,
                 dash: resolveDash(shape.paint.dash, shape.paint.dashEnabled),
+                alpha: shape.paint.alpha,
             });
             return;
         case "line": {
@@ -99,6 +101,7 @@ function addShape(
                 fill: transformFill(shape.paint.fill, ox, oy, 1, 0, 0),
                 stroke: shape.paint.stroke,
                 sw: shape.paint.strokeWidth ?? 0,
+                alpha: shape.paint.alpha,
             });
             return;
         case "text":
