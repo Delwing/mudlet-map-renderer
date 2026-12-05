@@ -117,6 +117,8 @@ function replayPrimitive(
 ): void {
     switch (cmd.type) {
         case "rect": {
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             if (cmd.cr > 0 && typeof ctx.roundRect === "function") {
                 ctx.roundRect(cmd.x, cmd.y, cmd.w, cmd.h, cmd.cr);
@@ -133,9 +135,12 @@ function replayPrimitive(
                 ctx.setLineDash(cmd.dash ?? []);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case "circle": {
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             ctx.arc(cmd.cx, cmd.cy, cmd.r, 0, Math.PI * 2);
             if (cmd.fill) {
@@ -148,6 +153,7 @@ function replayPrimitive(
                 ctx.setLineDash(cmd.dash ?? []);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case "line": {
@@ -170,6 +176,8 @@ function replayPrimitive(
         }
         case "polygon": {
             if (cmd.vertices.length < 4) break;
+            const savedAlpha = ctx.globalAlpha;
+            if (cmd.alpha !== undefined) ctx.globalAlpha = cmd.alpha;
             ctx.beginPath();
             ctx.moveTo(cmd.vertices[0], cmd.vertices[1]);
             for (let i = 2; i < cmd.vertices.length; i += 2) {
@@ -186,6 +194,7 @@ function replayPrimitive(
                 ctx.setLineDash([]);
                 ctx.stroke();
             }
+            if (cmd.alpha !== undefined) ctx.globalAlpha = savedAlpha;
             break;
         }
         case "text": {

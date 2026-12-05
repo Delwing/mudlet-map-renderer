@@ -86,6 +86,7 @@ export function buildDrawCommands(
                     sw: (shape.paint.strokeWidth ?? 0) * scale,
                     cr: (shape.cornerRadius ?? 0) * scale,
                     dash: scaleDash(shape.paint.dash, scale, shape.paint.dashEnabled),
+                    alpha: shape.paint.alpha,
                 };
                 commandsFor(layer).push(cmd);
                 return;
@@ -100,6 +101,7 @@ export function buildDrawCommands(
                     stroke: shape.paint.stroke,
                     sw: (shape.paint.strokeWidth ?? 0) * scale,
                     dash: scaleDash(shape.paint.dash, scale, shape.paint.dashEnabled),
+                    alpha: shape.paint.alpha,
                 });
                 return;
             }
@@ -124,6 +126,7 @@ export function buildDrawCommands(
                     fill: transformFill(shape.paint.fill, worldX, worldY, scale, offsetX, offsetY),
                     stroke: shape.paint.stroke,
                     sw: (shape.paint.strokeWidth ?? 0) * scale,
+                    alpha: shape.paint.alpha,
                 };
                 commandsFor(layer).push(cmd);
                 return;
